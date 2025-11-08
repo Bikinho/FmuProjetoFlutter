@@ -1,0 +1,28 @@
+name: fmu_projeto_flutter
+description: Versão Flutter do aplicativo de presença da FMU.
+publish_to: 'none' 
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  
+  provider: ^6.1.1                # Para gerenciamento de estado
+  shared_preferences: ^2.2.2      # Para armazenamento local (substituto do SharedPreferences)
+  camera: ^0.10.5+5               # Para acesso à câmera (substituto do CameraX)
+  geolocator: ^10.1.0             # Para obter a localização GPS
+  path_provider: ^2.1.1           # Para encontrar caminhos no sistema de arquivos
+  intl: ^0.18.1                   # Para formatação de datas
+  uuid: ^4.3.3                    # Para gerar IDs únicos
+  permission_handler: ^11.1.0     # Para solicitar permissões de forma robusta
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^2.0.0
+
+flutter:
+  uses-material-design: true
