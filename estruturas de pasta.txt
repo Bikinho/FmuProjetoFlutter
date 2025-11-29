@@ -1,0 +1,6 @@
+lib/
+├── models/
+├── providers/
+├── screens/
+└── theme.dart
+└── main.dart
