@@ -21,6 +21,8 @@ class _CaptureScreenState extends State<CaptureScreen> {
   CameraController? _controller;
   Future<void>? _initializeControllerFuture;
   bool _isTakingPicture = false;
+  List<CameraDescription> _cameras = [];
+  int _selectedCameraIndex = 0;
 
   @override
   void initState() {
@@ -28,16 +30,45 @@ class _CaptureScreenState extends State<CaptureScreen> {
     _initializeCamera();
   }
 
-  Future<void> _initializeCamera() async {
+  Future<void> _initializeCamera({CameraLensDirection? lensDirection}) async {
     await [Permission.camera, Permission.location].request();
 
-    final cameras = await availableCameras();
-    final firstCamera = cameras.firstWhere((c) => c.lensDirection == CameraLensDirection.back, orElse: () => cameras.first);
+    _cameras = await availableCameras();
+    if (_cameras.isEmpty) {
+      // Tratar caso não haja câmeras disponíveis
+      return;
+    }
 
-    _controller = CameraController(firstCamera, ResolutionPreset.high, enableAudio: false);
-    _initializeControllerFuture = _controller?.initialize();
+    // Tenta encontrar a câmera traseira primeiro, se não, a primeira da lista
+    _selectedCameraIndex = _cameras.indexWhere((c) => c.lensDirection == CameraLensDirection.back);
+    if (_selectedCameraIndex == -1) _selectedCameraIndex = 0;
 
+    await _setupCameraController();
+  }
+
+  Future<void> _setupCameraController() async {
+    // Garante que o controlador antigo seja descartado
+    await _controller?.dispose();
+
+    final cameraDescription = _cameras[_selectedCameraIndex];
+
+    _controller = CameraController(cameraDescription, ResolutionPreset.high, enableAudio: false);
+
+    _initializeControllerFuture = _controller?.initialize().then((_) {
+      if (mounted) {
+        setState(() {});
+      }
+    });
+    
     if (mounted) setState(() {});
+  }
+  
+  void _switchCamera() {
+    if (_cameras.length < 2) return; // Não faz nada se houver menos de 2 câmeras
+
+    // Alterna para a próxima câmera na lista
+    _selectedCameraIndex = (_selectedCameraIndex + 1) % _cameras.length;
+    _setupCameraController();
   }
 
   @override
@@ -70,17 +101,14 @@ class _CaptureScreenState extends State<CaptureScreen> {
       } else {
         try {
           final position = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high, timeLimit: const Duration(seconds: 15));
-          
-          // Converte coordenadas em endereço
+
           try {
             List<Placemark> placemarks = await placemarkFromCoordinates(position.latitude, position.longitude);
             Placemark place = placemarks[0];
             locationString = "${place.street}, ${place.subThoroughfare} - ${place.subLocality}";
           } catch (e) {
-            // Se a conversão falhar, usa as coordenadas
             locationString = "${position.latitude}, ${position.longitude}";
           }
-
         } catch (e) {
           debugPrint("Não foi possível obter a localização: $e");
           if (mounted) {
@@ -124,11 +152,21 @@ class _CaptureScreenState extends State<CaptureScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Marcar Presença')),
+      appBar: AppBar(
+        title: const Text('Marcar Presença'),
+        actions: [
+          if (_cameras.length > 1) // Só mostra o botão se houver mais de uma câmera
+            IconButton(
+              icon: const Icon(Icons.switch_camera),
+              onPressed: _isTakingPicture ? null : _switchCamera,
+              tooltip: 'Alternar câmera',
+            ),
+        ],
+      ),
       body: FutureBuilder<void>(
         future: _initializeControllerFuture,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.done && _controller != null) {
+          if (snapshot.connectionState == ConnectionState.done && _controller != null && _controller!.value.isInitialized) {
             return Stack(
               fit: StackFit.expand,
               children: [
